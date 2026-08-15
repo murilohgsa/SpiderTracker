@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- viewport garante que o layout se adapte a telas de celular -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Onde Está o Homem-Aranha?</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- <header> = cabeçalho da página, geralmente com título e informações rápidas -->
+  <header class="topo">
+    <div class="topo-titulo">
+    
+      <h1>Onde Está o <span>Homem-Aranha?</span></h1>
+    </div>
+    <div class="topo-stats">
+      <span id="contador">0</span>
+      <small>avistamentos registrados</small>
+    </div>
+  </header>
+
+  <!-- <main> = o conteúdo principal e único da página (só pode ter UM main por página) -->
+  <main class="conteudo">
+
+    <!-- o Leaflet injeta o mapa dentro dessa div via JS -->
+    <div id="mapa"></div>
+
+    <!-- <aside> = conteúdo relacionado mas secundário, como uma barra lateral -->
+    <aside class="feed">
+      <h2>Últimos avistamentos</h2>
+
+      <!-- <ul> = lista não ordenada. Vamos preencher os <li> via JavaScript -->
+      <ul id="lista-feed">
+        <li class="feed-vazio">Nenhum avistamento ainda.</li>
+      </ul>
+
+      <p class="dica">Clique em qualquer ponto do mapa para registrar um novo avistamento.</p>
+    </aside>
+
+  </main>
+
+  <!-- formulário para registrar um novo avistamento -->
+  <div id="painel-formulario" class="painel-formulario">
+    <form id="form-avistamento">
+      <h3>Novo avistamento</h3>
+
+      <label for="descricao">O que você viu?</label>
+      <textarea id="descricao" required placeholder="Ex: Ele balançou entre os prédios da avenida principal"></textarea>
+
+      <label for="testemunha">Seu nome (opcional)</label>
+      <input type="text" id="testemunha" placeholder="Anônimo">
+
+      <label for="data-hora">Quando foi?</label>
+      <input type="text" id="data-hora" placeholder="Ex: Hoje, 18h30">
+
+      <div class="painel-botoes">
+        <button type="button" id="btn-cancelar" class="btn-secundario">Cancelar</button>
+        <button type="submit" class="btn-primario">Registrar avistamento</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
