@@ -137,7 +137,6 @@ document.addEventListener("DOMContentLoaded", () => {
       longitude: pendingLatLng.lng,
       descricao: document.getElementById("descricao").value,
       testemunha: document.getElementById("testemunha").value,
-      data_hora: document.getElementById("data-hora").value,
     };
 
     try {
