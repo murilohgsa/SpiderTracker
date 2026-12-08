@@ -2,66 +2,76 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <!-- viewport garante que o layout se adapte a telas de celular -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e14">
   <title>Onde Está o Homem-Aranha?</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-
-  <!-- <header> = cabeçalho da página, geralmente com título e informações rápidas -->
   <header class="topo">
     <div class="topo-titulo">
-    
       <h1>Onde Está o <span>Homem-Aranha?</span></h1>
     </div>
-    <div class="topo-stats">
-      <span id="contador">0</span>
-      <small>avistamentos registrados</small>
+    <div class="topo-acoes">
+      <button id="btn-iniciar" class="btn-primario" type="button">Registrar avistamento</button>
+      <div class="topo-stats" aria-live="polite">
+        <span id="contador">0</span>
+        <small>avistamentos registrados</small>
+      </div>
     </div>
   </header>
 
-  <!-- <main> = o conteúdo principal e único da página (só pode ter UM main por página) -->
   <main class="conteudo">
+    <section class="mapa-area" aria-label="Mapa de avistamentos">
+      <div id="mapa" role="application" aria-label="Mapa interativo. Use as setas para mover, mais e menos para aproximar ou afastar. Quando estiver escolhendo o local, use o botão abaixo para marcar o centro do mapa." tabindex="0"></div>
+      <div id="seletor-local" class="seletor-local" hidden>
+        <p id="instrucao-local" aria-live="polite">Escolha o local clicando no mapa ou mova o mapa com as setas do teclado. Depois, marque o centro.</p>
+        <button id="btn-usar-centro" class="btn-primario" type="button">Usar o centro do mapa</button>
+      </div>
+    </section>
 
-    <!-- o Leaflet injeta o mapa dentro dessa div via JS -->
-    <div id="mapa"></div>
-
-    <!-- <aside> = conteúdo relacionado mas secundário, como uma barra lateral -->
-    <aside class="feed">
-      <h2>Últimos avistamentos</h2>
-
-      <!-- <ul> = lista não ordenada. Vamos preencher os <li> via JavaScript -->
-      <ul id="lista-feed">
-        <li class="feed-vazio">Nenhum avistamento ainda.</li>
-      </ul>
-
-      <p class="dica">Clique em qualquer ponto do mapa para registrar um novo avistamento.</p>
+    <aside class="feed" aria-labelledby="titulo-feed">
+      <h2 id="titulo-feed">Últimos avistamentos</h2>
+      <div id="feed-erro" class="mensagem mensagem-erro" role="alert" hidden>
+        <span>Não foi possível carregar os avistamentos</span>
+        <button id="btn-tentar-feed" class="btn-secundario" type="button">Tentar novamente</button>
+      </div>
+      <ul id="lista-feed" aria-live="polite" aria-busy="false"></ul>
+      <p class="dica">Clique no mapa ou use “Registrar avistamento” para escolher um local.</p>
     </aside>
-
   </main>
 
-  <!-- formulário para registrar um novo avistamento -->
-  <div id="painel-formulario" class="painel-formulario">
-    <form id="form-avistamento">
-      <h3>Novo avistamento</h3>
+  <div id="aviso-publicacao" class="aviso-publicacao" role="status" aria-live="polite" hidden>
+    <span id="texto-publicacao"></span>
+    <button id="btn-recarregar-feed" class="btn-secundario" type="button" hidden>Recarregar o feed</button>
+  </div>
+
+  <section id="painel-formulario" class="painel-formulario" aria-labelledby="titulo-formulario" hidden>
+    <form id="form-avistamento" novalidate>
+      <h2 id="titulo-formulario">Novo avistamento</h2>
+      <p class="instrucao-form">Confira o ponto escolhido antes de publicar.</p>
+      <p id="ponto-selecionado" class="ponto-selecionado"></p>
+      <button id="btn-ajustar-local" class="btn-link" type="button">Ajustar local</button>
 
       <label for="descricao">O que você viu?</label>
-      <textarea id="descricao" required placeholder="Ex: Ele balançou entre os prédios da avenida principal"></textarea>
+      <textarea id="descricao" name="descricao" required maxlength="2000" aria-describedby="erro-descricao" placeholder="Ex.: Ele balançou entre os prédios da avenida principal"></textarea>
+      <span id="erro-descricao" class="erro-campo" role="alert" hidden></span>
 
       <label for="testemunha">Seu nome (opcional)</label>
-      <input type="text" id="testemunha" placeholder="Anônimo">
+      <input type="text" id="testemunha" name="testemunha" maxlength="120" autocomplete="name" placeholder="Anônimo" aria-describedby="erro-testemunha">
+      <span id="erro-testemunha" class="erro-campo" role="alert" hidden></span>
 
+      <div id="erro-envio" class="erro-envio" role="alert" hidden></div>
       <div class="painel-botoes">
         <button type="button" id="btn-cancelar" class="btn-secundario">Cancelar</button>
-        <button type="submit" class="btn-primario">Registrar avistamento</button>
+        <button type="submit" id="btn-publicar" class="btn-primario">Publicar avistamento</button>
       </div>
     </form>
-  </div>
+  </section>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/script.js"></script>
