@@ -25,9 +25,16 @@
     </div>
   </header>
 
+  <div id="aviso-publicacao" class="aviso-publicacao" role="status" aria-live="polite" hidden>
+    <span id="texto-publicacao"></span>
+    <button id="btn-recarregar-feed" class="btn-secundario" type="button" hidden>Recarregar o feed</button>
+    <button id="btn-fechar-aviso" class="btn-fechar-aviso" type="button" aria-label="Dispensar mensagem">×</button>
+  </div>
+
   <main class="conteudo">
     <section class="mapa-area" aria-label="Mapa de avistamentos">
       <div id="mapa" role="application" aria-label="Mapa interativo. Use as setas para mover, mais e menos para aproximar ou afastar. Quando estiver escolhendo o local, use o botão abaixo para marcar o centro do mapa." tabindex="0"></div>
+      <button id="btn-minha-localizacao" class="btn-minha-localizacao btn-secundario" type="button">Minha localização</button>
       <div id="seletor-local" class="seletor-local" hidden>
         <p id="instrucao-local" aria-live="polite">Escolha o local clicando no mapa ou mova o mapa com as setas do teclado. Depois, marque o centro.</p>
         <button id="btn-usar-centro" class="btn-primario" type="button">Usar o centro do mapa</button>
@@ -35,35 +42,69 @@
     </section>
 
     <aside class="feed" aria-labelledby="titulo-feed">
-      <h2 id="titulo-feed">Últimos avistamentos</h2>
-      <div id="feed-erro" class="mensagem mensagem-erro" role="alert" hidden>
-        <span>Não foi possível carregar os avistamentos</span>
-        <button id="btn-tentar-feed" class="btn-secundario" type="button">Tentar novamente</button>
-      </div>
-      <ul id="lista-feed" aria-live="polite" aria-busy="false"></ul>
-      <p class="dica">Clique no mapa ou use “Registrar avistamento” para escolher um local.</p>
+      <details id="secao-avistamentos" class="secao-recolhivel">
+        <summary id="titulo-feed">Últimos avistamentos <span id="contador-feed"></span></summary>
+        <div id="feed-erro" class="mensagem mensagem-erro" role="alert" hidden>
+          <span>Não foi possível carregar os avistamentos</span>
+          <button id="btn-tentar-feed" class="btn-secundario" type="button">Tentar novamente</button>
+        </div>
+        <ul id="lista-feed" data-pode-apagar="{{ 'true' if exclusao_disponivel else 'false' }}" aria-live="polite" aria-busy="false"></ul>
+        <p class="dica">Clique em um relato para vê-lo no mapa.</p>
+      </details>
+
+      <details class="estatisticas">
+        <summary>Avistamentos por país</summary>
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr><th scope="col">País</th><th scope="col">Total</th></tr></thead>
+            <tbody id="tabela-paises"><tr><td colspan="2">Carregando…</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="estatisticas">
+        <summary>Locais com mais avistamentos</summary>
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr><th scope="col">Área</th><th scope="col">Total</th></tr></thead>
+            <tbody id="tabela-locais"><tr><td colspan="2">Carregando…</td></tr></tbody>
+          </table>
+        </div>
+      </details>
     </aside>
   </main>
-
-  <div id="aviso-publicacao" class="aviso-publicacao" role="status" aria-live="polite" hidden>
-    <span id="texto-publicacao"></span>
-    <button id="btn-recarregar-feed" class="btn-secundario" type="button" hidden>Recarregar o feed</button>
-  </div>
 
   <section id="painel-formulario" class="painel-formulario" aria-labelledby="titulo-formulario" hidden>
     <form id="form-avistamento" novalidate>
       <h2 id="titulo-formulario">Novo avistamento</h2>
       <p class="instrucao-form">Confira o ponto escolhido antes de publicar.</p>
-      <p id="ponto-selecionado" class="ponto-selecionado"></p>
+      <p id="ponto-selecionado" class="ponto-selecionado" aria-live="polite"></p>
+      <p id="coordenadas-selecionadas" class="coordenadas-selecionadas"></p>
+      <small class="atribuicao-local">Dados de mapa e localização: © OpenStreetMap contributors (ODbL). <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener noreferrer">Política de uso do Nominatim</a>.</small>
       <button id="btn-ajustar-local" class="btn-link" type="button">Ajustar local</button>
 
+      <label for="sugestao-descricao">Sugestões de descrição</label>
+      <select id="sugestao-descricao">
+        <option value="">Escolha uma sugestão (opcional)</option>
+        <option value="Avistado balançando entre os prédios">Balançando entre prédios</option>
+        <option value="Avistado escalando uma construção">Escalando uma construção</option>
+        <option value="Avistado ajudando pessoas">Ajudando pessoas</option>
+        <option value="Avistado enfrentando criminosos">Enfrentando criminosos</option>
+        <option value="Avistado passando pela região">Passando pela região</option>
+        <option value="__outro__">Outro (digitar abaixo)</option>
+      </select>
+
       <label for="descricao">O que você viu?</label>
-      <textarea id="descricao" name="descricao" required maxlength="2000" aria-describedby="erro-descricao" placeholder="Ex.: Ele balançou entre os prédios da avenida principal"></textarea>
+      <textarea id="descricao" name="descricao" required maxlength="2000" aria-describedby="erro-descricao" placeholder="Escolha uma sugestão ou escreva sua própria descrição"></textarea>
       <span id="erro-descricao" class="erro-campo" role="alert" hidden></span>
 
       <label for="testemunha">Seu nome (opcional)</label>
       <input type="text" id="testemunha" name="testemunha" maxlength="120" autocomplete="name" placeholder="Anônimo" aria-describedby="erro-testemunha">
       <span id="erro-testemunha" class="erro-campo" role="alert" hidden></span>
+
+      <label for="nome-local">Nome do local (opcional)</label>
+      <input type="text" id="nome-local" name="nome_local" maxlength="150" placeholder="Ex.: Vendinha do seu Zé">
+      <small class="ajuda-local">Use um nome conhecido da região; não invente um estabelecimento.</small>
 
       <div id="erro-envio" class="erro-envio" role="alert" hidden></div>
       <div class="painel-botoes">
@@ -72,6 +113,23 @@
       </div>
     </form>
   </section>
+
+  {% if exclusao_disponivel %}
+  <dialog id="dialogo-apagar" class="dialogo-apagar" aria-labelledby="titulo-dialogo-apagar">
+    <form id="form-apagar">
+      <h2 id="titulo-dialogo-apagar">Apagar avistamento?</h2>
+      <p id="descricao-apagar"></p>
+      <p>O relato e os dados exclusivos dele serão removidos. A localização em cache será mantida se outro relato ainda a utilizar.</p>
+      <label for="chave-admin">Chave administrativa</label>
+      <input id="chave-admin" type="password" autocomplete="current-password" required>
+      <div id="erro-apagar" class="erro-envio" role="alert" hidden></div>
+      <div class="painel-botoes">
+        <button id="btn-cancelar-apagar" class="btn-secundario" type="button">Cancelar</button>
+        <button id="btn-confirmar-apagar" class="btn-perigo" type="submit">Apagar avistamento</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/script.js"></script>

@@ -7,31 +7,34 @@ let pendingLatLng = null;
 let selectingLocation = false;
 let returnFocusElement = null;
 let idempotencyKey = null;
+let avisoTimer = null;
+let requisicaoLocalizacao = 0;
+let avistamentoSelecionadoParaApagar = null;
 
 const byId = (id) => document.getElementById(id);
 
 function iniciarMapa() {
-  map = L.map("mapa", { zoomControl: false }).setView([-14.235, -51.9253], 4);
+  map = L.map("mapa", {
+    zoomControl: false,
+    minZoom: 2,
+    worldCopyJump: false,
+    maxBounds: [[-85, -180], [85, 180]],
+    maxBoundsViscosity: 0.8,
+  }).setView([40.7128, -74.0060], 12);
   L.control.zoom({ position: "bottomright" }).addTo(map);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
     maxZoom: 19,
+    noWrap: true,
   }).addTo(map);
   markersLayer = L.layerGroup().addTo(map);
-
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => map.setView([pos.coords.latitude, pos.coords.longitude], 12),
-      () => {},
-      { timeout: 5000 }
-    );
-  }
 
   map.on("click", (evento) => {
     if (!returnFocusElement) returnFocusElement = byId("mapa");
     abrirFormulario(evento.latlng);
   });
   carregarAvistamentos();
+  carregarEstatisticas();
 }
 
 function iconeAranha() {
@@ -90,12 +93,15 @@ function montarPopup(av) {
   return `<div class="popup-aranha">
     <strong>${escapeHtml(av.descricao)}</strong>
     <p>Testemunha: ${escapeHtml(nomeExibido(av.testemunha))}</p>
+    ${av.nome_local ? `<p>Local: ${escapeHtml(av.nome_local)}</p>` : ""}
+    ${av.local_label ? `<p>${escapeHtml(av.local_label)}</p>` : ""}
     <p>${escapeHtml(av.data_hora)}</p>
   </div>`;
 }
 
 function atualizarContador(total) {
   byId("contador").textContent = total;
+  byId("contador-feed").textContent = `(${total})`;
 }
 
 function atualizarFeed(dados) {
@@ -112,25 +118,132 @@ function atualizarFeed(dados) {
   dados.forEach((av) => {
     const item = document.createElement("li");
     item.className = "feed-item";
-    item.tabIndex = 0;
-    item.setAttribute("role", "button");
-    item.setAttribute("aria-label", `${av.descricao}. Testemunha: ${nomeExibido(av.testemunha)}. ${av.data_hora}. Mostrar no mapa`);
-    item.innerHTML = `<span class="feed-item-desc">${escapeHtml(av.descricao)}</span>
-      <span class="feed-item-meta">${escapeHtml(nomeExibido(av.testemunha))} · ${escapeHtml(av.data_hora)}</span>`;
+    const detalhe = document.createElement("button");
+    detalhe.type = "button";
+    detalhe.className = "feed-item-conteudo";
+    detalhe.setAttribute("aria-label", `${av.descricao}. Testemunha: ${nomeExibido(av.testemunha)}. ${av.data_hora}. Mostrar no mapa`);
+    detalhe.innerHTML = `<span class="feed-item-desc">${escapeHtml(av.descricao)}</span>
+      <span class="feed-item-meta">${escapeHtml(nomeExibido(av.testemunha))} · ${escapeHtml(av.local_label || av.cidade || av.pais || "Localização não identificada")} · ${escapeHtml(av.data_hora)}</span>`;
     const mostrarNoMapa = () => {
       map.flyTo([av.latitude, av.longitude], 15);
       const marcador = markersLayer.getLayers().find((camada) => camada.getLatLng().lat === av.latitude && camada.getLatLng().lng === av.longitude);
       if (marcador) marcador.openPopup();
     };
-    item.addEventListener("click", mostrarNoMapa);
-    item.addEventListener("keydown", (evento) => {
-      if (evento.key === "Enter" || evento.key === " ") {
-        evento.preventDefault();
-        mostrarNoMapa();
-      }
-    });
+    detalhe.addEventListener("click", mostrarNoMapa);
+    item.appendChild(detalhe);
+    if (feed.dataset.podeApagar === "true") {
+      const apagar = document.createElement("button");
+      apagar.type = "button";
+      apagar.className = "btn-apagar-feed";
+      apagar.textContent = "Apagar";
+      apagar.setAttribute("aria-label", `Apagar avistamento: ${av.descricao}`);
+      apagar.addEventListener("click", () => prepararExclusao(av));
+      item.appendChild(apagar);
+    }
     feed.appendChild(item);
   });
+}
+
+function prepararExclusao(avistamento) {
+  avistamentoSelecionadoParaApagar = avistamento;
+  byId("descricao-apagar").textContent = `“${avistamento.descricao}” — ${avistamento.local_label || avistamento.cidade || avistamento.pais || "Localização não identificada"}`;
+  byId("chave-admin").value = "";
+  byId("erro-apagar").hidden = true;
+  byId("erro-apagar").textContent = "";
+  byId("dialogo-apagar").showModal();
+  byId("chave-admin").focus();
+}
+
+async function apagarAvistamento(evento) {
+  evento.preventDefault();
+  if (!avistamentoSelecionadoParaApagar) return;
+
+  const botao = byId("btn-confirmar-apagar");
+  botao.disabled = true;
+  try {
+    const resposta = await fetch(`${API_URL}/${avistamentoSelecionadoParaApagar.id}`, {
+      method: "DELETE",
+      headers: { "X-Admin-Token": byId("chave-admin").value },
+    });
+    const resultado = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      byId("erro-apagar").textContent = resultado.mensagem || "Não foi possível apagar o avistamento.";
+      byId("erro-apagar").hidden = false;
+      return;
+    }
+
+    byId("dialogo-apagar").close();
+    byId("form-apagar").reset();
+    avistamentoSelecionadoParaApagar = null;
+    await Promise.all([carregarAvistamentos(), carregarEstatisticas()]);
+    mostrarPublicacao("Avistamento apagado.");
+  } catch (falha) {
+    console.error(falha);
+    byId("erro-apagar").textContent = "Serviço indisponível. O relato não foi removido; tente novamente.";
+    byId("erro-apagar").hidden = false;
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+function cancelarExclusao() {
+  byId("dialogo-apagar").close();
+  byId("form-apagar").reset();
+  avistamentoSelecionadoParaApagar = null;
+}
+
+async function carregarEstatisticas() {
+  try {
+    const resposta = await fetch("/api/estatisticas", { headers: { Accept: "application/json" } });
+    if (!resposta.ok) throw new Error("Falha ao consultar estatísticas");
+    const dados = await resposta.json();
+    preencherTabela("tabela-paises", dados.paises || [], (item) => item.pais);
+    preencherTabela("tabela-locais", dados.locais || [], (item) => item.local);
+  } catch (falha) {
+    console.error(falha);
+    preencherTabela("tabela-paises", [], null, "Não foi possível carregar os países.");
+    preencherTabela("tabela-locais", [], null, "Não foi possível carregar os locais.");
+  }
+}
+
+function preencherTabela(id, itens, obterRotulo, mensagemVazia = "Nenhum registro ainda.") {
+  const corpo = byId(id);
+  corpo.replaceChildren();
+  if (!itens.length) {
+    const linha = document.createElement("tr");
+    const celula = document.createElement("td");
+    celula.colSpan = 2;
+    celula.textContent = mensagemVazia;
+    linha.appendChild(celula);
+    corpo.appendChild(linha);
+    return;
+  }
+  itens.forEach((item) => {
+    const linha = document.createElement("tr");
+    const local = document.createElement("td");
+    const quantidade = document.createElement("td");
+    local.textContent = obterRotulo(item) || "Localização não identificada";
+    quantidade.textContent = item.quantidade;
+    linha.append(local, quantidade);
+    corpo.appendChild(linha);
+  });
+}
+
+function irParaMinhaLocalizacao() {
+  if (!navigator.geolocation) return;
+  const botao = byId("btn-minha-localizacao");
+  botao.disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    (posicao) => {
+      map.setView([posicao.coords.latitude, posicao.coords.longitude], 12);
+      botao.disabled = false;
+    },
+    () => {
+      botao.disabled = false;
+      byId("instrucao-local").textContent = "Não foi possível acessar sua localização. Você ainda pode escolher um ponto manualmente.";
+    },
+    { timeout: 5000 }
+  );
 }
 
 function iniciarEscolhaLocal(origem = byId("btn-iniciar"), ajustando = false) {
@@ -156,14 +269,37 @@ function abrirFormulario(latlng) {
   byId("seletor-local").hidden = true;
   if (tempMarker) map.removeLayer(tempMarker);
   tempMarker = L.marker(latlng, { icon: iconeAranha(), opacity: 0.75 }).addTo(map);
-  byId("ponto-selecionado").textContent = `Ponto selecionado: ${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`;
+  byId("ponto-selecionado").textContent = "Consultando o endereço aproximado…";
+  byId("coordenadas-selecionadas").textContent = `Coordenadas exatas: ${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`;
   byId("painel-formulario").hidden = false;
   limparErros();
   if (!idempotencyKey) idempotencyKey = criarChaveTentativa();
+  consultarLocalizacao(latlng);
   requestAnimationFrame(() => {
     byId("painel-formulario").scrollIntoView({ block: "nearest" });
     byId("descricao").focus();
   });
+}
+
+async function consultarLocalizacao(latlng) {
+  const requisicaoAtual = ++requisicaoLocalizacao;
+  const parametros = new URLSearchParams({ lat: latlng.lat, lon: latlng.lng });
+  try {
+    const resposta = await fetch(`/api/localizacao?${parametros}`, { headers: { Accept: "application/json" } });
+    if (!resposta.ok) throw new Error("Serviço de localização indisponível");
+    const localizacao = await resposta.json();
+    if (requisicaoAtual !== requisicaoLocalizacao || !pendingLatLng) return;
+    if (localizacao.local_label) {
+      byId("ponto-selecionado").textContent = `Local aproximado: ${localizacao.local_label} · OpenStreetMap`;
+    } else {
+      byId("ponto-selecionado").textContent = "Localização não identificada. As coordenadas exatas abaixo serão mantidas.";
+    }
+  } catch (falha) {
+    console.info(falha);
+    if (requisicaoAtual === requisicaoLocalizacao && pendingLatLng) {
+      byId("ponto-selecionado").textContent = "Localização não identificada. As coordenadas exatas abaixo serão mantidas.";
+    }
+  }
 }
 
 function criarChaveTentativa() {
@@ -203,6 +339,7 @@ function fecharFormulario({ cancelar = true } = {}) {
     tempMarker = null;
   }
   pendingLatLng = null;
+  requisicaoLocalizacao += 1;
   selectingLocation = false;
   byId("seletor-local").hidden = true;
   limparErros();
@@ -211,9 +348,13 @@ function fecharFormulario({ cancelar = true } = {}) {
 }
 
 function mostrarPublicacao(texto, oferecerReload = false) {
+  window.clearTimeout(avisoTimer);
   byId("aviso-publicacao").hidden = false;
   byId("texto-publicacao").textContent = texto;
   byId("btn-recarregar-feed").hidden = !oferecerReload;
+  avisoTimer = window.setTimeout(() => {
+    byId("aviso-publicacao").hidden = true;
+  }, 4000);
 }
 
 async function enviarAvistamento(evento) {
@@ -263,6 +404,7 @@ async function enviarAvistamento(evento) {
     idempotencyKey = null;
     fecharFormulario({ cancelar: false });
     const feedAtualizado = await carregarAvistamentos();
+    await carregarEstatisticas();
     mostrarPublicacao(
       feedAtualizado ? "Avistamento publicado com sucesso." : "Avistamento publicado. Não foi possível atualizar o feed agora.",
       !feedAtualizado
@@ -288,12 +430,37 @@ document.addEventListener("DOMContentLoaded", () => {
   iniciarMapa();
   byId("btn-iniciar").addEventListener("click", () => iniciarEscolhaLocal(byId("btn-iniciar")));
   byId("btn-usar-centro").addEventListener("click", usarCentroDoMapa);
+  byId("btn-minha-localizacao").addEventListener("click", irParaMinhaLocalizacao);
   byId("btn-ajustar-local").addEventListener("click", () => iniciarEscolhaLocal(returnFocusElement, true));
   byId("form-avistamento").addEventListener("submit", enviarAvistamento);
   byId("btn-cancelar").addEventListener("click", () => fecharFormulario());
   byId("btn-tentar-feed").addEventListener("click", carregarAvistamentos);
   byId("btn-recarregar-feed").addEventListener("click", async () => {
     const atualizado = await carregarAvistamentos();
-    if (atualizado) mostrarPublicacao("Avistamento publicado com sucesso.");
+    if (atualizado) {
+      await carregarEstatisticas();
+      mostrarPublicacao("Avistamento publicado com sucesso.");
+    }
   });
+  byId("btn-fechar-aviso").addEventListener("click", () => {
+    window.clearTimeout(avisoTimer);
+    byId("aviso-publicacao").hidden = true;
+  });
+  byId("sugestao-descricao").addEventListener("change", (evento) => {
+    const descricao = byId("descricao");
+    if (evento.target.value === "__outro__") {
+      descricao.value = "";
+      descricao.focus();
+    } else if (evento.target.value) {
+      descricao.value = evento.target.value;
+      descricao.focus();
+    }
+  });
+  if (byId("form-apagar")) {
+    byId("form-apagar").addEventListener("submit", apagarAvistamento);
+    byId("btn-cancelar-apagar").addEventListener("click", cancelarExclusao);
+    byId("dialogo-apagar").addEventListener("click", (evento) => {
+      if (evento.target === byId("dialogo-apagar")) cancelarExclusao();
+    });
+  }
 });

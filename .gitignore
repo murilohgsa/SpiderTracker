@@ -1,0 +1,13 @@
+# Python gerado
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ambientes virtuais
+.venv/
+venv/
+
+# Configurações e segredos locais
+.env
+.env.*
+!.env.example
